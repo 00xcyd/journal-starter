@@ -101,6 +101,8 @@ jobs:
     name: build
     needs: test
     runs-on: ubuntu-latest
+    outputs:
+      registry: ${{ steps.login-ecr.outputs.registry }}
     permissions:
       contents: read
       id-token: write
@@ -124,12 +126,48 @@ jobs:
           IMAGE_TAG: ${{ github.sha }}
         run: |
           docker build --platform linux/amd64 \
+            --build-arg GIT_SHA="${GITHUB_SHA}" \
             -t "${REGISTRY}/${REPOSITORY}:${IMAGE_TAG}" \
             -t "${REGISTRY}/${REPOSITORY}:latest" .
           docker push "${REGISTRY}/${REPOSITORY}:${IMAGE_TAG}"
           if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
             docker push "${REGISTRY}/${REPOSITORY}:latest"
           fi
+
+  deploy:
+    name: deploy
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://3-93-215-24.sslip.io
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Update kubeconfig
+        run: aws eks update-kubeconfig --name journal-eks --region us-east-1
+
+      - name: Deploy to Kubernetes
+        env:
+          REGISTRY: ${{ needs.build.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          kubectl apply -f k8s/postgres.yaml
+          kubectl apply -f k8s/journal-api.yaml
+          kubectl apply -f k8s/caddy.yaml
+          kubectl set image deployment/journal-api journal-api="${REGISTRY}/journal-api:${IMAGE_TAG}"
+          kubectl rollout status deployment/journal-api --timeout=240s
+          kubectl get pods -o wide
 
   task:
     name: Task acceptance
