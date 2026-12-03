@@ -21,6 +21,48 @@ These chapters will guide you and are meant to be completed in order. Each chapt
 
 **[Start the capstone →](docs/01-prerequisites.md)**
 
+## AWS capstone deployment
+
+Public base URL: **https://3-223-15-188.sslip.io**
+
+```mermaid
+flowchart LR
+    client["Client"] -->|"HTTPS 443"| caddy["Caddy<br/>EC2 public subnet"]
+    caddy -->|"127.0.0.1:8000"| api["Journal API<br/>FastAPI + Uvicorn"]
+    api -->|"PostgreSQL 5432, TLS"| db[("RDS PostgreSQL<br/>private DB subnets")]
+    admin["Administrator"] -->|"SSM Session Manager"| api
+    api -->|"HTTPS"| llm["Groq Responses API<br/>openai/gpt-oss-20b"]
+```
+
+### Services and controls
+
+- **Compute:** one `t3.micro` Amazon Linux 2023 instance in a public subnet, running Uvicorn behind Caddy. Caddy obtains and renews a Let's Encrypt certificate for the public hostname.
+- **Database:** RDS PostgreSQL 18.3, `db.t4g.micro`, 20 GB encrypted gp3, single-AZ, in private subnets. Public access is disabled.
+- **Network:** VPC `10.40.0.0/16`; application subnet `10.40.1.0/24`; database subnets `10.40.21.0/24` and `10.40.22.0/24`.
+- **Firewall:** app SG allows 80/443 from the internet and 5432 to the DB SG only. DB SG allows 5432 from the app SG only. No SSH or RDP ingress.
+- **Administration:** SSM Session Manager only. `sshd` is disabled; no key pair is attached.
+- **Credentials:** the app reads the Groq key and database URL from SSM Parameter Store SecureString parameters at setup. The runtime `.env` is mode `600` and is git-ignored. No credentials are committed or logged.
+- **AI:** Groq `openai/gpt-oss-20b` through the OpenAI-compatible Responses API with strict JSON schema. A Bedrock Guardrail (`l2c-journal-guardrail`, version 1) is configured for hate, violence, sexual, insults, misconduct, and prompt-attack filtering; blocked content is returned to the application as a safety rejection, not a provider failure.
+- **Persistence:** data lives in RDS. Restarting `journal.service` left the entry readable through `GET /entries/{id}`.
+
+### Evidence
+
+- `POST /entries` -> HTTP 201 with a non-empty `entry.id`.
+- `POST /entries/{id}/analyze` -> HTTP 200 in ~3.1 s with matching `entry_id`, sentiment, summary, and topics.
+- Public certificate: Let's Encrypt, `CN=3-223-15-188.sslip.io`, valid through 2027-03-03.
+- `GET /entries/{id}` after an application restart -> HTTP 200.
+- `nc` to port 22 -> timeout; `ss -ltn` shows no SSH listener.
+- RDS `PubliclyAccessible=false`; the endpoint resolves only to a private `10.40.x` address.
+- `.env` permissions: `600`.
+
+### Cost
+
+Estimated on-demand: ~$26/month (EC2 ~$7.96, 8 GB gp3 ~$0.64, public IPv4 ~$3.65, RDS ~$14). A `phase4-capstone` budget of **$35/month** has 50/80/100% email alerts. Free-tier eligibility may reduce the compute and storage charges.
+
+### Known limitation
+
+The app runs on a single EC2 instance behind Caddy, and RDS is single-AZ, so there is no application or database high availability. A production deployment would use an ALB with ACM, at least two app instances across AZs, and a Multi-AZ RDS instance.
+
 ## Reference
 
 This is additional reference material for the capstone in case you want to explore further or need help:
