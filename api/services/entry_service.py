@@ -3,6 +3,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from uuid import uuid4
 
+from api import telemetry
 from api.models.entry import Entry, EntryCreate
 from api.repositories.interface_repository import DatabaseInterface
 
@@ -25,7 +26,12 @@ class EntryService:
             updated_at=now,
         )
         logger.debug("Creating entry %s", entry.id)
-        stored = await self.db.create_entry(entry)
+        with telemetry.tracer().start_as_current_span(
+            "db.entries.create",
+            attributes={"db.system": "postgresql", "db.operation": "INSERT"},
+        ):
+            stored = await self.db.create_entry(entry)
+        telemetry.entries_created_counter().add(1, {"http.route": "POST /entries"})
         logger.info("Entry %s created", stored.id)
         return stored
 
