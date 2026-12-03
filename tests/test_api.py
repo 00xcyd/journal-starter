@@ -72,6 +72,23 @@ class TestOpenAPIDescriptions:
             assert marker not in description.lower()
 
 
+@pytest.mark.no_db
+class TestVersion:
+    """Tests for GET and HEAD /version."""
+
+    async def test_get_version(self, test_client: AsyncClient):
+        response = await test_client.get("/version")
+
+        assert response.status_code == 200
+        assert "commit" in response.json()
+
+    async def test_head_version(self, test_client: AsyncClient):
+        response = await test_client.head("/version")
+
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("application/json")
+
+
 class TestCreateEntry:
     """Tests for POST /entries endpoint."""
 
