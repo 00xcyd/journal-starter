@@ -23,7 +23,9 @@ These chapters will guide you and are meant to be completed in order. Each chapt
 
 ## DevOps capstone: EKS deployment
 
-Public base URL: **https://3-93-215-24.sslip.io**
+> **Deployment status:** The AWS environment was used for the Learn to Cloud Phase 6 verification and has been torn down to avoid charges. The live URL is no longer available. The manifests, workflow, and Terraform lab remain as a reproducible reference; re-provisioning requires the ECR repository, EKS cluster, OIDC roles, and the runtime secret.
+
+Public base URL (last verified): **https://3-93-215-24.sslip.io**
 
 The DevOps capstone runs the same Journal API image on Amazon EKS (`journal-eks`, one `t3.small` node) behind Caddy with a Let's Encrypt certificate. The GitHub Actions workflow has three jobs:
 
