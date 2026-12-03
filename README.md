@@ -21,7 +21,32 @@ These chapters will guide you and are meant to be completed in order. Each chapt
 
 **[Start the capstone →](docs/01-prerequisites.md)**
 
-## AWS capstone deployment
+## DevOps capstone: EKS deployment
+
+Public base URL: **https://3-93-215-24.sslip.io**
+
+The DevOps capstone runs the same Journal API image on Amazon EKS (`journal-eks`, one `t3.small` node) behind Caddy with a Let's Encrypt certificate. The GitHub Actions workflow has three jobs:
+
+- `test` runs linting and the full pytest suite.
+- `build` assumes the GitHub OIDC role, pushes a commit-tagged image to ECR, and publishes `latest` on `main`.
+- `deploy` assumes a separate OIDC role, applies the Kubernetes manifests, sets the image to `github.sha`, and waits for the rollout. It records a `production` deployment for the environment URL.
+
+`GET /version` returns the commit baked into the running image with the `GIT_SHA` build argument. The EKS lab uses the in-cluster PostgreSQL manifest; the earlier EC2 deployment uses private RDS.
+
+### Runtime secrets
+
+Runtime configuration lives in AWS Secrets Manager (`l2c/journal-api`): `DATABASE_URL`, `OPENAI_API_KEY`, `OPENAI_BASE_URL`, and `OPENAI_MODEL`. External Secrets Operator runs in the `external-secrets` namespace, assumes `l2c-journal-eso` through IRSA, and syncs the secret into `journal-api-secrets` every hour. The Deployment consumes that Secret with `envFrom`; no secret values are committed to Git or stored in the manifests.
+
+The store and sync objects are in [`k8s/external-secrets.yaml`](k8s/external-secrets.yaml). Bootstrap the controller once per cluster:
+
+1. Install the chart: `helm upgrade --install external-secrets external-secrets/external-secrets -n external-secrets --create-namespace --set installCRDs=true`.
+2. Create `l2c-journal-eso` with an IRSA trust for `system:serviceaccount:external-secrets:external-secrets` and `secretsmanager:GetSecretValue` on `l2c/journal-api`.
+3. Annotate the `external-secrets` service account with the role ARN and restart the controller.
+4. Apply `kubectl apply -f k8s/external-secrets.yaml`.
+
+The deploy job applies the `ExternalSecret` when the CRD is present and waits for it to become Ready.
+
+## Phase 4 EC2 deployment
 
 Public base URL: **https://3-223-15-188.sslip.io**
 

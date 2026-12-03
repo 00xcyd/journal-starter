@@ -163,6 +163,10 @@ jobs:
           IMAGE_TAG: ${{ github.sha }}
         run: |
           kubectl apply -f k8s/postgres.yaml
+          if kubectl get crd externalsecrets.external-secrets.io >/dev/null 2>&1; then
+            kubectl apply -f k8s/external-secrets.yaml
+            kubectl wait --for=condition=Ready externalsecret/journal-api-secrets --timeout=120s
+          fi
           kubectl apply -f k8s/journal-api.yaml
           kubectl apply -f k8s/caddy.yaml
           kubectl set image deployment/journal-api journal-api="${REGISTRY}/journal-api:${IMAGE_TAG}"
