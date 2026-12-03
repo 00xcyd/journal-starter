@@ -38,7 +38,7 @@ app.include_router(journal_router)
 instrument_app(app)
 
 
-@app.get("/version")
+@app.api_route("/version", methods=["GET", "HEAD"])
 async def version() -> dict[str, str]:
     """Return the commit the running image was built from."""
     return {"commit": os.getenv("GIT_SHA", "unknown")}
