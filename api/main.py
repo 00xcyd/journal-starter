@@ -1,4 +1,5 @@
 import logging
+import os
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -35,3 +36,9 @@ app = FastAPI(
 )
 app.include_router(journal_router)
 instrument_app(app)
+
+
+@app.get("/version")
+async def version() -> dict[str, str]:
+    """Return the commit the running image was built from."""
+    return {"commit": os.getenv("GIT_SHA", "unknown")}

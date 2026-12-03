@@ -13,12 +13,14 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY api ./api
 
 FROM python:3.14-slim
+ARG GIT_SHA=unknown
 WORKDIR /app
 RUN groupadd --system app && useradd --system --gid app --home /app app
 
 COPY --from=builder --chown=app:app /app /app
 ENV PATH="/app/.venv/bin:$PATH" \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    GIT_SHA=$GIT_SHA
 
 USER app
 EXPOSE 8000
