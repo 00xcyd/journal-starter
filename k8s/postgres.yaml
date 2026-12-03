@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: journal-db-init
+data:
+  01-schema.sql: |
+    CREATE TABLE IF NOT EXISTS entries (
+        id varchar PRIMARY KEY,
+        data jsonb NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+    );
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: journal-db
+  labels:
+    app: journal-db
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: journal-db
+  template:
+    metadata:
+      labels:
+        app: journal-db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:15
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              value: postgres
+            - name: POSTGRES_DB
+              value: career_journal
+          volumeMounts:
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "career_journal"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: init
+          configMap:
+            name: journal-db-init
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: journal-db
+spec:
+  selector:
+    app: journal-db
+  ports:
+    - port: 5432
+      targetPort: 5432
