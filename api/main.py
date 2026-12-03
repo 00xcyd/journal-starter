@@ -8,6 +8,7 @@ from api.config import get_settings
 from api.logging_config import configure_logging
 from api.repositories.postgres_repository import PostgresDB
 from api.routers.journal_router import router as journal_router
+from api.telemetry import configure_telemetry, instrument_app
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +16,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     configure_logging()
+    configure_telemetry()
     settings = get_settings()
     async with PostgresDB(settings.database_url) as database:
         app.state.database = database
@@ -32,3 +34,4 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(journal_router)
+instrument_app(app)
