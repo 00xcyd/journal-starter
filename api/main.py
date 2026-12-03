@@ -18,11 +18,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     settings = get_settings()
     async with PostgresDB(settings.database_url) as database:
         app.state.database = database
+        logger.info("Journal API ready; database connection established.")
         try:
-            # TODO (Task 3): Log API readiness at INFO after the database is ready.
             yield
         finally:
-            # TODO (Task 3): Log API shutdown at INFO during cleanup.
+            logger.info("Journal API shutting down.")
             del app.state.database
 
 
