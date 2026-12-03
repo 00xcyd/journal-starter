@@ -48,6 +48,22 @@ The store and sync objects are in [`k8s/external-secrets.yaml`](k8s/external-sec
 
 The deploy job applies the `ExternalSecret` when the CRD is present and waits for it to become Ready.
 
+### Security posture
+
+The security phase is documented in [`docs/security-capstone.md`](docs/security-capstone.md). Verified on `158e74c`:
+
+| Control | Evidence |
+|---|---|
+| Human and CI identity | `l2c-admin` MFA role; GitHub OIDC roles; no static AWS keys in CI |
+| Workload identity | `journal-api` ServiceAccount; ESO IRSA role scoped to one secret |
+| Secrets | Secrets Manager `l2c/journal-api` → ESO → Kubernetes; no `.env` in production |
+| Database | RDS private, app-SG-only; local connection fails, EC2→RDS succeeds |
+| Transport | Let's Encrypt TLS, HTTP→HTTPS 308, HSTS `max-age=31536000` |
+| Audit and alerts | Multi-region CloudTrail, 365-day S3 retention, security-group/login/root alarms, VPC flow logs |
+| Code scanning | Advanced CodeQL for Python, 0 open alerts |
+
+A temporary CloudFront + WAF lab blocked SQLi and XSS with 403 before it was destroyed. GuardDuty and Security Hub were blocked by the account subscription; the compensating controls are CloudTrail, alarms, and flow logs.
+
 ## Phase 4 EC2 deployment
 
 Public base URL: **https://3-223-15-188.sslip.io**
